@@ -439,3 +439,10 @@
  .fqr-invoice-items tr{break-inside:avoid!important;page-break-inside:avoid!important}
  .fqr-invoice-header,.fqr-invoice-status,.fqr-invoice-total-section,.fqr-invoice-footer{break-inside:avoid!important}
 }
+
+/* Payment-confirmed kitchen admission */
+.op-awaiting-tag{display:inline-flex;align-items:center;padding:10px 12px;border-radius:9px;background:#fff5de;border:1px solid #f0dfab;color:#966a21;font-size:11px;font-weight:800;line-height:1.4}
+.op-payment-gate-note{margin:0;padding:14px 17px;border-radius:10px;background:#fff8e9;color:#8a6526;border:1px solid #f1e5c7;font-size:12px;line-height:1.5}
+.guest-payment-gate{border:1px solid #ebdbad;background:#fff8e7;padding:18px 20px;border-radius:12px;margin:0 0 18px}
+.guest-payment-gate strong{display:block;color:#79551e;font-size:14px}
+.guest-payment-gate p{color:#99743a;font-size:12px;line-height:1.65;margin:6px 0 0}
