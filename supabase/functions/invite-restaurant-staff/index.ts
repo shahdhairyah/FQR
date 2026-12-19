@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
   if (origin && !origins.has(origin)) {
     return response({ error: "This website origin is not allowed." }, 403, origin);
   }
-  if (req.method === "OPTIONS") return response({}, 204, origin);
+  if (req.method === "OPTIONS") return response({}, 200, origin);
   if (req.method !== "POST") return response({ error: "Method not allowed." }, 405, origin);
 
   const authHeader = req.headers.get("authorization") || "";
@@ -69,8 +69,15 @@ Deno.serve(async (req) => {
     const raw = await req.text();
     if (raw.length > 4096) return response({ error: "Request too large." }, 413, origin);
     let body: Record<string, unknown>;
-    try { body = JSON.parse(raw); }
-    catch { return response({ error: "Invalid request data." }, 400, origin); }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return response({ error: "Invalid request data." }, 400, origin);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return response({ error: "Invalid request data." }, 400, origin);
+    }
 
     const restaurantId = typeof body.restaurant_id === "string" ? body.restaurant_id : "";
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
