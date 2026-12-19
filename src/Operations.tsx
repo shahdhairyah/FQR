@@ -1,3 +1,4 @@
+import InvoicePreview from './InvoicePreview';
 import {useCallback,useEffect,useMemo,useState,type FormEvent} from 'react';
 import {supabase} from './supabase';
 
@@ -97,7 +98,7 @@ export default function Operations({restaurantId,restaurantName,section,outlets,
  async function changeTax(e:FormEvent){e.preventDefault();if(!supabase||role!=='owner')return;const bps=Math.round(gstRate*100);
   if(!Number.isInteger(bps)||bps<0||bps>2800){setError('Enter a valid GST percentage.');return}
   await run(()=>supabase!.rpc('configure_restaurant_tax',{p_restaurant:restaurantId,p_gst_bps:bps,p_gstin:gstin.trim().toUpperCase()||null}),'Tax settings saved for future orders.')}
- function printBill(o:Order){setSelectedOrder(o.id);window.setTimeout(()=>window.print(),100)}
+ function printBill(o:Order){setSelectedOrder(o.id)}
  function qrUrl(t:DiningTable){return location.origin+'/order/'+t.qr_token}
  const qrImage=(t:DiningTable)=>'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=12&data='+encodeURIComponent(qrUrl(t));
  const activeOrders=listedOrders.filter(o=>!['served','cancelled'].includes(o.status));
@@ -120,6 +121,7 @@ export default function Operations({restaurantId,restaurantName,section,outlets,
  {section==='pos'&&<><div className="op-heading"><div><span className="ws-kicker">PHASES 06–07 / BILLING & PAYMENTS</span><h2>Closer to checkout.</h2><p>Invoice breakdown, payment status and cashier controls.</p></div><div className="op-stat">{inr(paid)}<small>COLLECTED</small></div></div>
  {role==='owner'&&<section className="op-card"><h3>GST configuration</h3><p className="op-muted">Applied to new orders only. Verify the correct GST treatment for your restaurant with your tax professional.</p><form className="op-inline" onSubmit={changeTax}><label>GST rate (%)<input type="number" step="0.01" min="0" max="28" value={gstRate} onChange={e=>setGstRate(+e.target.value)}/></label><label>GSTIN (optional)<input maxLength={15} value={gstin} onChange={e=>setGstin(e.target.value)} placeholder="22AAAAA0000A1Z5"/></label><button className="ws-button ws-accent" disabled={busy}>Save tax settings</button></form></section>}
  <section className="op-card"><h3>Payment ledger</h3><div className="op-ledger">{listedOrders.map(o=><div className="op-ledger-line" key={o.id}><div><strong>#{o.order_no} · {tableName(o.table_id)}</strong><small>{stamp(o.created_at)} · {o.payment_method||'Not paid'}</small></div><span className={'op-stage '+(o.payment_status==='paid'?'served':'placed')}>{o.payment_status.toUpperCase()}</span><b>{inr(o.total_paise)}</b><div className="op-actionrow"><button className="ws-button ws-outline" onClick={()=>printBill(o)}>Invoice</button>{canCash&&o.payment_status!=='paid'&&o.status!=='cancelled'&&<button className="ws-button ws-accent" disabled={busy} onClick={()=>payCash(o)}>Mark cash received</button>}</div></div>)}</div>{!listedOrders.length&&<div className="op-empty">No orders available for billing.</div>}</section><div className="op-hint">Online Cashfree payments are enabled only after valid gateway credentials are configured. Guest checkout will display configuration status instead of collecting payment prematurely.</div></>}
- {selected&&<div className="op-print-only"><h1>{restaurantName}</h1><h2>{gstin?'Tax Invoice / Receipt':'Payment Receipt'}</h2>{gstin&&<p>GSTIN: {gstin}</p>}<p>Order #{selected.order_no} · {stamp(selected.created_at)}</p><p>{outletName(selected.outlet_id)} · {tableName(selected.table_id)}</p><table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>{getItems(selected.id).map((i,ix)=><tr key={ix}><td>{i.name}</td><td>{i.quantity}</td><td>{inr(i.line_total_paise)}</td></tr>)}</tbody></table><p>Subtotal {inr(selected.subtotal_paise)}</p><p>GST ({selected.gst_bps/100}%) {inr(selected.tax_paise)}</p><h2>Total {inr(selected.total_paise)}</h2><p>Payment: {selected.payment_status} ({selected.payment_method||'Not recorded'})</p><p>Thank you for dining with us. Powered by FQR.</p></div>}
+ {selected&&<InvoicePreview key={selected.id} order={selected} items={getItems(selected.id)} restaurant={restaurantName} outlet={outletName(selected.outlet_id)} table={tableName(selected.table_id)} gstin={gstin} onClose={()=>setSelectedOrder(null)}/>}
+
  </div>;
 }
