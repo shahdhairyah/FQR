@@ -124,11 +124,27 @@ Deno.serve(async (req) => {
         redirectTo: inviteRedirect,
       });
       if (error) {
+        const errorCode = typeof error.code === "string" ? error.code : "";
+        const isRateLimit = error.status === 429 ||
+          errorCode === "over_email_send_rate_limit" ||
+          /rate limit|too many email/i.test(error.message);
+        const isUnauthorizedAddress = /email address not authorized/i.test(error.message);
         const alreadyExists = /already|registered|exists/i.test(error.message);
+        // Do not send the underlying provider error text or any SMTP credentials to the browser.
+        if (isRateLimit) {
+          return response({
+            error: "Supabase email sending limit reached. No invitation email was sent. Configure custom SMTP in Supabase Auth, or retry after the provider limit resets.",
+          }, 429, origin);
+        }
+        if (isUnauthorizedAddress) {
+          return response({
+            error: "Supabase's default email service cannot send to this address. Configure custom SMTP in Supabase Authentication > SMTP Settings.",
+          }, 403, origin);
+        }
         return response({
           error: alreadyExists
             ? "This account already exists. Ask the staff member to confirm their email, then try again."
-            : "Could not send the invitation email. Check Supabase email delivery settings and try again.",
+            : "Supabase could not deliver the invitation. Check Auth email logs and SMTP settings.",
         }, alreadyExists ? 409 : 502, origin);
       }
       targetId = data.user?.id;
