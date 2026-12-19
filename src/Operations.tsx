@@ -6,7 +6,7 @@ type Outlet={id:string;name:string};
 type Category={id:string;name:string;sort_order:number};
 type Dish={id:string;category_id:string;name:string;description:string;price_paise:number;available:boolean;image_url:string|null;is_vegetarian:boolean};
 type DiningTable={id:string;outlet_id:string;label:string;capacity:number;active:boolean;qr_token:string};
-type Order={id:string;order_no:number;restaurant_id:string;outlet_id:string;table_id:string;customer_name:string|null;notes:string|null;status:string;payment_status:string;payment_method:string|null;subtotal_paise:number;tax_paise:number;total_paise:number;created_at:string};
+type Order={id:string;order_no:number;restaurant_id:string;outlet_id:string;table_id:string;customer_name:string|null;notes:string|null;status:string;payment_status:string;payment_method:string|null;subtotal_paise:number;tax_paise:number;gst_bps:number;total_paise:number;created_at:string};
 type OrderItem={order_id:string;name:string;quantity:number;unit_price_paise:number;line_total_paise:number};
 type Role='owner'|'manager'|'cashier'|'kitchen'|'server';
 const inr=(p:number)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(p/100);
@@ -45,7 +45,7 @@ export default function Operations({restaurantId,restaurantName,section,outlets,
    client.from('menu_categories').select('id,name,sort_order').eq('restaurant_id',restaurantId).order('sort_order'),
    client.from('menu_items').select('id,category_id,name,description,price_paise,available,image_url,is_vegetarian').eq('restaurant_id',restaurantId).order('name'),
    client.from('dining_tables').select('id,outlet_id,label,capacity,active,qr_token').eq('restaurant_id',restaurantId).order('label'),
-   client.from('orders').select('id,order_no,restaurant_id,outlet_id,table_id,customer_name,notes,status,payment_status,payment_method,subtotal_paise,tax_paise,total_paise,created_at').eq('restaurant_id',restaurantId).order('created_at',{ascending:false}).limit(200)
+   client.from('orders').select('id,order_no,restaurant_id,outlet_id,table_id,customer_name,notes,status,payment_status,payment_method,subtotal_paise,tax_paise,gst_bps,total_paise,created_at').eq('restaurant_id',restaurantId).order('created_at',{ascending:false}).limit(200)
   ]);
   const failed=results.find(x=>x.error);
   if(failed?.error){setError(failed.error.message);return}
@@ -69,7 +69,7 @@ export default function Operations({restaurantId,restaurantName,section,outlets,
   return()=>{window.clearInterval(interval);void client.removeChannel(subscription)}
  },[restaurantId,refresh]);
  useEffect(()=>{if(section!=='pos'||!supabase)return;void supabase.from('restaurants').select('gst_bps,gstin').eq('id',restaurantId).single().then(({data})=>{if(data){setGstRate(Number(data.gst_bps||0)/100);setGstin(data.gstin||'')}})},[restaurantId,section]);
- async function run(action:()=>Promise<{error?:{message:string}|null}>,success:string){
+ async function run(action:()=>PromiseLike<{error?:{message:string}|null}>,success:string){
   if(busy)return false;setBusy(true);setError('');setMessage('');
   try{const res=await action();if(res.error)throw new Error(res.error.message);setMessage(success);await refresh();return true}
   catch(e){setError(tidy(e));return false}finally{setBusy(false)}
