@@ -128,14 +128,14 @@ function Workspace({session,signOut}:{session:Session;signOut:()=>Promise<void>}
  }
  function navigate(next:Section){setSection(next);setSuccess('');setError('');window.history.pushState(null,'',next==='overview'?'/dashboard':'/dashboard/'+next)}
  useEffect(()=>{const onPop=()=>setSection(initialSection());window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop)},[]);
- async function mutate(action:()=>Promise<{error?:{message:string}|null}>,message:string){
+ async function mutate(action:()=>Promise<{error?:{message:string}|null}>,message:string):Promise<boolean>{
   setBusy(true);setError('');setSuccess('');
-  try{const result=await action();if(result.error)throw new Error(result.error.message);setSuccess(message);await refreshCurrent()}
-  catch(err){setError(readable(err))}
+  try{const result=await action();if(result.error)throw new Error(result.error.message);setSuccess(message);await refreshCurrent();return true}
+  catch(err){setError(readable(err));return false}
   finally{setBusy(false)}
  }
- async function addOutlet(e:FormEvent){e.preventDefault();if(!supabase||!canManage)return;await mutate(async()=>supabase!.from('outlets').insert({restaurant_id:activeId,name:outletName.trim(),address:outletAddress.trim()||null}),'Outlet created successfully.');setShowOutlet(false);setOutletName('');setOutletAddress('')}
- async function addStaff(e:FormEvent){e.preventDefault();if(!supabase||!isOwner)return;await mutate(async()=>supabase!.rpc('add_restaurant_staff',{p_restaurant:activeId,p_email:staffEmail.trim(),p_role:staffRole}),'Team member added.');setShowStaff(false);setStaffEmail('')}
+ async function addOutlet(e:FormEvent){e.preventDefault();if(!supabase||!canManage)return;const ok=await mutate(async()=>supabase!.from('outlets').insert({restaurant_id:activeId,name:outletName.trim(),address:outletAddress.trim()||null}),'Outlet created successfully.');if(ok){setShowOutlet(false);setOutletName('');setOutletAddress('')}}
+ async function addStaff(e:FormEvent){e.preventDefault();if(!supabase||!isOwner)return;const ok=await mutate(async()=>supabase!.rpc('add_restaurant_staff',{p_restaurant:activeId,p_email:staffEmail.trim(),p_role:staffRole}),'Team member added.');if(ok){setShowStaff(false);setStaffEmail('')}}
  async function updateRole(userId:string,next:Role){if(!supabase||!isOwner)return;await mutate(async()=>supabase!.rpc('change_restaurant_staff_role',{p_restaurant:activeId,p_user:userId,p_role:next}),'Staff role updated.')}
  async function removeStaff(userId:string){if(!supabase||!isOwner||!window.confirm('Remove this staff member from the restaurant?'))return;await mutate(async()=>supabase!.rpc('remove_restaurant_staff',{p_restaurant:activeId,p_user:userId}),'Staff member removed.')}
  async function deleteOutlet(id:string){if(!supabase||!canManage||!window.confirm('Delete this outlet? Associated tables will also be deleted.'))return;await mutate(async()=>supabase!.from('outlets').delete().eq('id',id).eq('restaurant_id',activeId),'Outlet deleted.')}
@@ -147,7 +147,7 @@ function Workspace({session,signOut}:{session:Session;signOut:()=>Promise<void>}
  return <div className="ws-app"><aside className="ws-sidebar"><Mark/><div className="ws-side-location"><div className="ws-side-location-label">YOUR RESTAURANT</div><select aria-label="Restaurant" value={activeId} onChange={e=>setActiveId(e.target.value)}>{restaurants.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select><span>{role?roleLabel(role):'Staff'} workspace</span></div><div className="ws-side-head">WORKSPACE</div><nav className="ws-side-nav">{navItems.map(n=><button key={n.key} className={section===n.key?'active':''} onClick={()=>navigate(n.key)} aria-current={section===n.key?'page':undefined}><span aria-hidden>{n.icon}</span>{n.label}</button>)}</nav><div className="ws-side-bottom"><div className="ws-version">FQR INTELLIGENT DINING<br/>Phase 02 · Foundation workspace</div><div className="ws-profile-small"><div className="ws-avatar">{session.user.email?.charAt(0).toUpperCase()}</div><div><strong>{getName(session.user.email)}</strong><span>{session.user.email}</span></div></div><button className="ws-quiet" onClick={signOut}>Sign out ↗</button></div></aside>
  <div className="ws-main">
  <header className="ws-topbar"><div><span className="ws-breadcrumb">WORKSPACE / {section.toUpperCase()}</span></div><div className="ws-top-actions"><span className="ws-online"><i/> Secure workspace</span><div className="ws-top-avatar">{session.user.email?.charAt(0).toUpperCase()}</div></div></header>
- <div className="ws-mobile-nav">{navItems.map(n=><button key={n.key} className={section===n.key?'active':''} onClick={()=>navigate(n.key)}>{n.label}</button>)}</div>
+ <div className="ws-mobile-nav">{navItems.map(n=><button key={n.key} className={section===n.key?'active':''} onClick={()=>navigate(n.key)}>{n.label}</button>)}<button onClick={signOut}>Sign out ↗</button></div>
  <main className="ws-main-content">
  <div className="ws-page-heading"><div><div className="ws-kicker">{current.name.toUpperCase()} / {section.toUpperCase()}</div><h1>{pageTitle[section]}</h1><p>{section==='overview'?'Here is your restaurant at a glance.':section==='outlets'?'Manage where your team serves.':section==='team'?'Give the right people the right access.':section==='activity'?'A clear record of important workspace changes.':'Manage the essentials for your restaurant.'}</p></div><span className="ws-role-pill">{role?roleLabel(role):'Staff'}</span></div>
  {error&&<Notice kind="danger">{error}</Notice>}{success&&<Notice kind="success">{success}</Notice>}{loading&&<p className="ws-subtle">Updating workspace…</p>}
