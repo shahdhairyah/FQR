@@ -17,7 +17,7 @@ function config(){
  const adminKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
  return {id,secret,mode,supabaseUrl,adminKey,configured:!!(id&&secret&&supabaseUrl&&adminKey)};
 }
-type Order={id:string;guest_token:string;total_paise:number;status:string;payment_status:string;restaurant_id:string;customer_name:string|null};
+type Order={id:string;guest_token:string;total_paise:number;status:string;payment_status:string;restaurant_id:string;customer_name:string|null;table_id:string};
 function api(mode:string){return mode==="production"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg"}
 function headers(id:string,secret:string){return {"content-type":"application/json","x-client-id":id,"x-client-secret":secret,"x-api-version":"2025-01-01"}}
 async function gateway(url:string,init:RequestInit){
@@ -42,10 +42,11 @@ Deno.serve(async(req)=>{
   const token=typeof body.guest_token==="string"?body.guest_token:"";
   if(!/^[0-9a-f-]{36}$/i.test(token))return reply({error:"Invalid order token."},400,origin);
   const admin=createClient(c.supabaseUrl,c.adminKey,{auth:{persistSession:false,autoRefreshToken:false}});
-  const result=await admin.from("orders").select("id,guest_token,total_paise,status,payment_status,restaurant_id,customer_name").eq("guest_token",token).maybeSingle();
+  const result=await admin.from("orders").select("id,guest_token,total_paise,status,payment_status,restaurant_id,customer_name,table_id").eq("guest_token",token).maybeSingle();
   if(result.error||!result.data)return reply({error:"Order not found."},404,origin);
   const order=result.data as Order;
   if(action==="verify"){
+   if(order.payment_status==="paid")return reply({paid:true,configured:true},200,origin);
    const r=await admin.from("payment_attempts").select("id,provider_order_id,amount_paise,status").eq("order_id",order.id).order("created_at",{ascending:false}).limit(1);
    if(r.error)return reply({error:"Could not read payment history."},500,origin);
    const attempt=r.data?.[0];
@@ -73,8 +74,10 @@ Deno.serve(async(req)=>{
    if(previous.order_status==="PAID")return reply({error:"Payment already completed. Click Check payment status."},409,origin);
    if(previous.order_status==="ACTIVE")return reply({configured:true,payment_session_id:last.payment_session_id,mode:c.mode},200,origin);
   }
+  const {data:tableRow,error:tableError}=await admin.from("dining_tables").select("qr_token").eq("id",order.table_id).single();
+  if(tableError||!tableRow?.qr_token)return reply({error:"Ordering table is no longer available."},409,origin);
   const providerOrderId=randomOrderId();
-  const input={order_id:providerOrderId,order_amount:Number((order.total_paise/100).toFixed(2)),order_currency:"INR",customer_details:{customer_id:order.id,customer_phone:phone,customer_name:typeof body.customer_name==="string"?body.customer_name.slice(0,80):order.customer_name||"Guest"},order_meta:{return_url:"https://fqr.shahdhairyah.in/order/"+String(body.table_token||"")+"?payment=return"}};
+  const input={order_id:providerOrderId,order_amount:Number((order.total_paise/100).toFixed(2)),order_currency:"INR",customer_details:{customer_id:order.id,customer_phone:phone,customer_name:typeof body.customer_name==="string"?body.customer_name.slice(0,80):order.customer_name||"Guest"},order_meta:{return_url:"https://fqr.shahdhairyah.in/order/"+encodeURIComponent(tableRow.qr_token)+"?payment=return"}};
   const session=await gateway(api(c.mode)+"/orders",{method:"POST",headers:headers(c.id,c.secret),body:JSON.stringify(input)});
   if(!session.payment_session_id)return reply({error:"Payment provider did not return a checkout session."},502,origin);
   const insert=await admin.from("payment_attempts").insert({order_id:order.id,provider_order_id:providerOrderId,payment_session_id:session.payment_session_id,status:"pending",amount_paise:order.total_paise});
