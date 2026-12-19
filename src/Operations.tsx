@@ -69,7 +69,7 @@ export default function Operations({restaurantId,restaurantName,section,outlets,
   .subscribe();const interval=window.setInterval(()=>{if(document.visibilityState==='visible')void refresh()},20000);
   return()=>{window.clearInterval(interval);void client.removeChannel(subscription)}
  },[restaurantId,refresh]);
- useEffect(()=>{if(section!=='pos'||!supabase)return;void supabase.from('restaurants').select('gst_bps,gstin').eq('id',restaurantId).single().then(({data})=>{if(data){setGstRate(Number(data.gst_bps||0)/100);setGstin(data.gstin||'')}})},[restaurantId,section]);
+ useEffect(()=>{if(!supabase)return;void supabase.from('restaurants').select('gst_bps,gstin').eq('id',restaurantId).single().then(({data})=>{if(data){setGstRate(Number(data.gst_bps||0)/100);setGstin(data.gstin||'')}})},[restaurantId]);
  async function run(action:()=>PromiseLike<{error?:{message:string}|null}>,success:string){
   if(busy)return false;setBusy(true);setError('');setMessage('');
   try{const res=await action();if(res.error)throw new Error(res.error.message);setMessage(success);await refresh();return true}
