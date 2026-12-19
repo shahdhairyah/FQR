@@ -3,7 +3,7 @@ import {useEffect,type ReactNode} from 'react';
 export type InvoiceOrder={
  id:string;order_no:number;customer_name:string|null;notes:string|null;
  status:string;payment_status:string;payment_method:string|null;
- subtotal_paise:number;tax_paise:number;gst_bps:number;total_paise:number;created_at:string;
+ subtotal_paise:number;tax_paise:number;roundoff_paise:number;gst_bps:number;total_paise:number;created_at:string;
 };
 export type InvoiceLine={order_id:string;name:string;quantity:number;unit_price_paise:number;line_total_paise:number};
 
@@ -69,6 +69,7 @@ export default function InvoicePreview({order,items,restaurant,outlet,table,gsti
      <div className="fqr-invoice-totals">
       <div><span>Subtotal</span><strong>{money(order.subtotal_paise)}</strong></div>
       <div><span>{taxable?'GST ('+(order.gst_bps/100)+'%)':'Tax'}</span><strong>{money(order.tax_paise)}</strong></div>
+      {order.roundoff_paise!==0&&<div><span>Round-off adjustment</span><strong>{order.roundoff_paise>0?'+':'−'}{money(Math.abs(order.roundoff_paise))}</strong></div>}
       <div className="fqr-invoice-grand-total"><span>TOTAL AMOUNT</span><strong>{money(order.total_paise)}</strong></div>
       <div className="fqr-invoice-total-caption">INCLUSIVE OF SHOWN TAXES · INR</div>
      </div>
