@@ -48,8 +48,8 @@ function Bootstrap({reload}:{reload:()=>Promise<void>}){
  const [name,setName]=useState('');const [slug,setSlug]=useState('');const [outlet,setOutlet]=useState('Main Branch');const [address,setAddress]=useState('');const [busy,setBusy]=useState(false);const [error,setError]=useState('');
  const validSlug=/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug);
  async function submit(e:FormEvent){e.preventDefault();if(!supabase||busy)return;setBusy(true);setError('');
-  const {error:e}=await supabase.rpc('bootstrap_restaurant',{p_name:name.trim(),p_slug:slug,p_outlet_name:outlet.trim(),p_address:address.trim()});
-  if(e)setError(e.message);else await reload();setBusy(false)}
+  const {error:setupError}=await supabase.rpc('bootstrap_restaurant',{p_name:name.trim(),p_slug:slug,p_outlet_name:outlet.trim(),p_address:address.trim()});
+  if(setupError)setError(setupError.message);else await reload();setBusy(false)}
  return <section className="ws-bootstrap"><div className="ws-bootstrap-illustration"><div className="ws-preview-shop">✦<span>YOUR SPACE</span></div><h2>Every great restaurant<br/>starts somewhere.</h2><p>Let's bring yours into FQR. This initial setup is available only to the verified FQR administrator.</p><div className="ws-kicker">SETUP / STEP 01 OF 01</div></div><div className="ws-bootstrap-form"><span className="ws-kicker">CREATE YOUR WORKSPACE</span><h2>Make it yours.</h2><p>Start with your restaurant and first outlet. You can add more locations later.</p>{error&&<Notice kind="danger">{error}</Notice>}<form onSubmit={submit}><Field label="Restaurant name"><input required minLength={2} maxLength={120} value={name} onChange={e=>{setName(e.target.value);setSlug(slugify(e.target.value))}} placeholder="e.g. The Green Table"/></Field><Field label="Restaurant URL identifier"><input required maxLength={80} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={slug} onChange={e=>setSlug(slugify(e.target.value))} placeholder="the-green-table"/></Field><Field label="First outlet name"><input required minLength={2} maxLength={120} value={outlet} onChange={e=>setOutlet(e.target.value)}/></Field><Field label="Outlet address (optional)"><textarea rows={3} value={address} onChange={e=>setAddress(e.target.value)} placeholder="Street, area, city"/></Field><button disabled={busy||!validSlug} className="ws-button ws-accent ws-full">{busy?'Creating your space…':'Create restaurant →'}</button></form></div></section>
 }
 
@@ -72,7 +72,7 @@ function Workspace({session,signOut}:{session:Session;signOut:()=>Promise<void>}
  const [staffEmail,setStaffEmail]=useState('');const [staffRole,setStaffRole]=useState<Role>('server');
  const [newRestaurantName,setNewRestaurantName]=useState('');
  const [busy,setBusy]=useState(false);
- const current=useMemo(()=>restaurants.find(r=>r.id===activeId),[restaurants,activeId]);
+ const current=useMemo(()=>restaurants.find(r=>r.id===activeId) ?? restaurants[0]!,[restaurants,activeId]);
  const role=memberships.find(m=>m.restaurant_id===activeId)?.role;
  const canManage=role==='owner'||role==='manager';
  const isOwner=role==='owner';
